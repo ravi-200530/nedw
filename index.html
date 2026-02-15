@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Surprise for Charuu ❤️</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            overflow: hidden; 
+            background: linear-gradient(135deg, #ff9a9e, #fecfef, #fecfef, #fad0c4); 
+            font-family: 'Arial', sans-serif;
+            height: 100vh; width: 100vw;
+        }
+        canvas { display: block; }
+        #instructions { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 24px; color: #fff; text-shadow: 0 0 20px #ff69b4; 
+            text-align: center; z-index: 100; cursor: pointer; user-select: none;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        @keyframes glow { 0% { text-shadow: 0 0 20px #ff69b4; } 100% { text-shadow: 0 0 40px #ff1493; } }
+        .tap-zone { width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; z-index: 50; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="instructions" style="display: none;">Click to Launch 🚀</div>
+    <div class="tap-zone" id="tap1" style="display: none;"></div>
+    <div class="tap-zone" id="tap2" style="display: none;"></div>
+    <div class="tap-zone" id="tap3" style="display: none;"></div>
+    <div class="tap-zone" id="tap4" style="display: none;"></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let stage = 0; // 0: rocket, 1: launch, 2: catch, 3: hearts, 4: swipe, 5: bday, 6: gift, 7-11: teddies, 12: final
+        let rocket = { x: canvas.width/2, y: canvas.height/2 + 100, angle: 0, vx: 0, vy: 0, spinning: false };
+        let hearts = [];
+        let sparkles = [];
+        let teddies = [];
+        let giftBox = { x: canvas.width/2, y: -200, open: false, landed: false };
+        let kissMarks = [];
+        let particles = [];
+
+        // Background pattern
+        function drawPattern() {
+            ctx.save();
+            ctx.font = '20px Arial';
+            ctx.fillStyle = 'rgba(255, 105, 180, 0.1)';
+            ctx.shadowColor = '#ff69b4';
+            ctx.shadowBlur = 10;
+            for (let i = 0; i < 20; i++) {
+                for (let j = 0; j < 20; j++) {
+                    ctx.fillText('Happy Birthday Charuu', i*200 + Math.sin(Date.now()*0.001 + i)*50, j*150 + Math.cos(Date.now()*0.001 + j)*50);
+                }
+            }
+            ctx.restore();
+        }
+
+        // Sparkles
+        function createSparkle(x, y) {
+            sparkles.push({ x, y, vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4, life: 1, size: Math.random()*3 + 1 });
+        }
+
+        function updateSparkles() {
+            sparkles = sparkles.filter(s => {
+                s.x += s.vx; s.y += s.vy; s.life -= 0.02; s.size *= 0.99;
+                return s.life > 0;
+            });
+        }
+
+        function drawSparkles() {
+            ctx.save();
+            sparkles.forEach(s => {
+                ctx.globalAlpha = s.life;
+                ctx.fillStyle = '#ffd700';
+                ctx.shadowColor = '#fff';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI*2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        // Hearts
+        function createHeart(x, y, color = '#ff1493') {
+            hearts.push({ x, y, vx: (Math.random()-0.5)*2, vy: Math.random()*-1, life: 1, size: Math.random()*10+5, color });
+        }
+
+        function updateHearts() {
+            hearts.forEach(h => {
+                h.x += h.vx; h.y += h.vy; h.vy += 0.02; h.life -= 0.005; h.size *= 0.995;
+            });
+            hearts = hearts.filter(h => h.life > 0);
+        }
+
+        function drawHearts() {
+            ctx.save();
+            hearts.forEach(h => {
+                ctx.globalAlpha = h.life;
+                ctx.fillStyle = h.color;
+                ctx.shadowColor = h.color;
+                ctx.shadowBlur = 10;
+                ctx.font = `${h.size}px Arial`;
+                ctx.fillText('❤️', h.x, h.y);
+            });
+            ctx.restore();
+        }
+
+        // Rocket
+        function drawRocket() {
+            ctx.save();
+            ctx.translate(rocket.x, rocket.y);
+            ctx.rotate(rocket.angle);
+            ctx.shadowColor = '#ff69b4';
+            ctx.shadowBlur = 20;
+            
+            // Rocket body (paper style)
+            ctx.fillStyle = '#ffe4e1';
+            ctx.strokeStyle = '#ff69b4';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, -30, 15, 30, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Nose cone
+            ctx.fillStyle = '#ff1493';
+            ctx.beginPath();
+            ctx.moveTo(0, -45);
+            ctx.lineTo(-10, -30);
+            ctx.lineTo(10, -30);
+            ctx.fill();
+            
+            // Fins
+            ctx.fillStyle = '#ff69b4';
+            ctx.beginPath();
+            ctx.moveTo(-12, 10);
+            ctx.lineTo(-20, 25);
+            ctx.lineTo(-5, 15);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(12, 10);
+            ctx.lineTo(20, 25);
+            ctx.lineTo(5, 15);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // Gift Box
+        function drawGiftBox() {
+            ctx.save();
+            ctx.translate(giftBox.x, giftBox.y);
+            ctx.shadowColor = '#ff69b4';
+            ctx.shadowBlur = 15;
+            
+            if (!giftBox.open) {
+                // Closed box
+                ctx.fillStyle = '#ff69b4';
+                ctx.fillRect(-40, -40, 80, 80);
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(-40, -40, 80, 80);
+                ctx.fillStyle = '#ffd700';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('🎁', 0, 10);
+            } else {
+                // Open box with sparkles
+                ctx.fillStyle = 'rgba(255, 105, 180, 0.3)';
+                ctx.fillRect(-50, -50, 100, 100);
+                createSparkle(giftBox.x + (Math.random()-0.5)*80, giftBox.y + (Math.random()-0.5)*80);
+            }
+            ctx.restore();
+        }
+
+        // Teddy Bear (simplified cute version)
+        function drawTeddy(x, y, action = 'idle', scale = 1) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.shadowColor = '#8b4513';
+            ctx.shadowBlur = 10;
+            
+            // Body
+            ctx.fillStyle = '#d2691e';
+            ctx.beginPath();
+            ctx.ellipse(0, 20, 25, 35, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Head
+            ctx.beginPath();
+            ctx.ellipse(0, -15, 20, 20, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Ears
+            ctx.beginPath();
+            ctx.ellipse(-12, -25, 8, 10, 0, 0, Math.PI*2);
+            ctx.ellipse(12, -25, 8, 10, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Eyes
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(-8, -18, 4, 0, Math.PI*2);
+            ctx.arc(8, -18, 4, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-8, -18, 2, 0, Math.PI*2);
+            ctx.arc(8, -18, 2, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Nose
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(0, -10, 3, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Arms (hug action)
+            if (action === 'hug') {
+                ctx.strokeStyle = '#d2691e';
+                ctx.lineWidth = 15;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-25, 10);
+                ctx.quadraticCurveTo(-40, 0, -30, -20);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(25, 10);
+                ctx.quadraticCurveTo(40, 0, 30, -20);
+                ctx.stroke();
+            }
+            
+            // Kiss mark
+            if (action === 'kiss') {
+                ctx.fillStyle = '#ff1493';
+                ctx.shadowColor = '#ff69b4';
+                ctx.shadowBlur = 20;
+                ctx.beginPath();
+                ctx.arc(20, -12, 8, 0, Math.PI*2);
+                ctx.fill();
+            }
+            
+            ctx.restore();
+        }
+
+        // Kiss mark
+        function drawKissMark(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#ff1493';
+            ctx.shadowColor = '#ff69b4';
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(0, 0, 12, 0, Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-8, -5);
+            ctx.lineTo(8, 5);
+            ctx.moveTo(8, -5);
+            ctx.lineTo(-8, 5);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Main animation loop
+        function animate() {
+            ctx.fillStyle = 'rgba(255, 182, 193, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            drawPattern();
+            drawSparkles();
+            updateSparkles();
+            updateHearts();
+            drawHearts();
+
+            // Stage logic
+            switch(stage) {
+                case 0: // Initial rocket
+                    drawRocket();
+                    document.getElementById('instructions').style.display = 'block';
+                    document.getElementById('tap1').style.display = 'block';
+                    break;
+                    
+                case 1: // Launch & spin
+                    document.getElementById('instructions').style.display = 'none';
+                    document.getElementById('tap1').style.display = 'none';
+                    
+                    rocket.vy -= 0.3;
+                    rocket.x += rocket.vx;
+                    rocket.y += rocket.vy;
+                    rocket.angle += 0.1;
+                    
+                    // Circular motion
+                    const centerX = canvas.width / 2;
+                    const centerY = canvas.height / 2;
+                    const radius = 150 + Math.sin(Date.now() * 0.003) * 50;
+                    rocket.x = centerX + Math.cos(Date.now() * 0.005) * radius;
+                    rocket.y = centerY + Math.sin(Date.now() * 0.005) * radius;
+                    
+                    // Trail sparkles
+                    createSparkle(rocket.x - Math.cos(rocket.angle) * 30, rocket.y - Math.sin(rocket.angle) * 30);
+                    drawRocket();
+                    
+                    if (Date.now() % 100 === 0) createHeart(rocket.x, rocket.y);
+                    
+                    if (Date.now() > 4000) {
+                        stage = 2;
+                        document.getElementById('tap2').style.display = 'block';
+                    }
+                    break;
+                    
+                case 2: // Catch instruction
+                    document.getElementById('tap2').innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;color:#fff;text-shadow:0 0 20px #ff69b4;">Catch the Rocket!</div>';
+                    drawRocket();
+                    break;
+                    
+                case 3: // Heart explosion
+                    document.getElementById('tap2').style.display = 'none';
+                    for (let i = 0; i < 100; i++) {
+                        createHeart(rocket.x, rocket.y, Math.random() > 0.5 ? '#ff1493' : '#ff69b4');
+                    }
+                    stage = 4;
+                    setTimeout(() => {
+                        document.getElementById('tap3').style.display = 'block';
+                    }, 3000);
+                    break;
+                    
+                case 4: // Swipe instruction
+                    document.getElementById('tap3').innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;color:#fff;text-shadow:0 0 20px #ff69b4;">Swipe to see surprise ➡️</div>';
+                    break;
+                    
+                case 5: // Birthday scene
+                    document.getElementById('tap3').style.display = 'none';
+                    // Gradient background
+                    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                    gradient.addColorStop(0, '#ff9a8b');
+                    gradient.addColorStop(0.5, '#fecfef');
+                    gradient.addColorStop(1, '#a8e6cf');
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    drawPattern();
+                    
+                    // Birthday text
+                    ctx.fillStyle = '#fff';
+                    ctx.shadowColor = '#ff69b4';
+                    ctx.shadowBlur = 30;
+                    ctx.font = 'bold 48px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Happy Birthday Charuu ❤️', canvas.width/2, canvas.height/2);
+                    
+                    document.getElementById('tap4').style.display = 'block';
+                    break;
+                    
+                case 6: // Gift box
+                    document.getElementById('tap4').style.display = 'none';
+                    document.getElementById('tap4').innerHTML = '<div style="position:absolute;top:70%;left:50%;transform:translate(-50%,-50%);font-size:28px;color:#fff;text-shadow:0 0 20px #ff69b4;">Click Me ❤️</div>';
+                    
+                    if (!giftBox.landed) {
+                        giftBox.y += 3;
+                        if (giftBox.y > canvas.height * 0.7) {
+                            giftBox.landed = true;
+                            setTimeout(() => {
+                                giftBox.open = true;
+                                stage = 7;
+                            }, 1000);
+                        }
+                    }
+                    drawGiftBox();
+                    break;
+                    
+                case 7: case 8: case 9: case 10: case 11: // 5 Teddies
+                    const teddyIndex = stage - 7;
+                    const actions = ['hug', 'hearts', 'kiss', 'smile', 'heart'];
+                    
+                    if (!teddies[teddyIndex]) {
+                        teddies[teddyIndex] = { x: canvas.width/2 + (Math.random()-0.5)*200, y: canvas.height/2 + 100, action: actions[teddyIndex], life: 1 };
+                    }
+                    
+                    const t = teddies[teddyIndex];
+                    t.life -= 0.003;
+                    
+                    if (t.action === 'hearts') {
+                        if (Date.now() % 200 === 0) createHeart(t.x + 30, t.y);
+                    } else if (t.action === 'kiss') {
+                        kissMarks.push({ x: t.x + 40, y: t.y - 10 });
+                    }
+                    
+                    drawTeddy(t.x, t.y, t.action, 1 + Math.sin(Date.now()*0.01)*0.1);
+                    
+                    if (t.life < 0) {
+                        stage++;
+                        if (stage > 11) stage = 12;
+                    }
+                    break;
+                    
+                case 12: // Final dreamy scene
+                    // Floating hearts everywhere
+                    if (Math.random() < 0.3) createHeart(Math.random()*canvas.width, Math.random()*canvas.height);
+                    
+                    // Kiss marks persist
+                    kissMarks.forEach(km => drawKissMark(km.x, km.y));
+                    
+                    // Final sparkles
+                    for (let i = 0; i < 5; i++) createSparkle(Math.random()*canvas.width, Math.random()*canvas.height);
+                    break;
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Touch/Click events
+        document.getElementById('tap1').onclick = () => { stage = 1; };
+        document.getElementById('tap2').onclick = () => { stage = 3; };
+        document.getElementById('tap3').onclick = () => { stage = 5; }; // Swipe simulated as click
+        document.getElementById('tap4').onclick = () => { stage = 6; };
+
+        // Resize handler
+        window.onresize = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
+
+        // Start
+        animate();
+    </script>
+</body>
+</html>
